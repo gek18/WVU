@@ -1,13 +1,16 @@
+import re
 from datetime import date
 from functools import wraps
 
 from flask import Blueprint, abort, flash as flask_flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import case, func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from .extensions import db
 from .i18n import translate
-from .models import Issue, IssueRating, MaintenanceSkill, Room, RoomAssignment, User
+from .models import Issue, IssueRating, IssueStatusHistory, MaintenanceSkill, Room, RoomAssignment, User
 
 main_bp = Blueprint("main", __name__)
 
@@ -169,28 +172,102 @@ def end_assignment(assignment_id):
     return redirect(url_for("main.rooms"))
 
 
+@main_bp.get("/rooms/<int:room_id>/history")
+@roles_required("manager")
+def room_history(room_id):
+    room = db.get_or_404(Room, room_id)
+    issues = db.session.scalars(
+        db.select(Issue).where(Issue.room_id == room.id)
+        .options(joinedload(Issue.student), joinedload(Issue.technician))
+        .order_by(Issue.created_at.desc(), Issue.id.desc())
+    ).all()
+    return render_template("room_history.html", room=room, issues=issues)
+
+
+def technician_skills():
+    names = list(dict.fromkeys(
+        value.strip() for value in request.form.get("skills", "").split(",") if value.strip()
+    ))
+    if len(names) > 10 or any(len(name) > 80 for name in names):
+        return None
+    existing = {skill.name: skill for skill in db.session.scalars(
+        db.select(MaintenanceSkill).where(MaintenanceSkill.name.in_(names))
+    )}
+    return [existing.get(name) or MaintenanceSkill(name=name) for name in names]
+
+
+def get_technician(user_id):
+    member = db.session.scalar(db.select(User).where(
+        User.id == user_id, User.role == "technician"
+    ).with_for_update())
+    if member is None:
+        abort(404)
+    return member
+
+
+@main_bp.post("/technicians/<int:user_id>/edit")
+@roles_required("manager")
+def edit_technician(user_id):
+    return save_team_member(get_technician(user_id))
+
+
+@main_bp.post("/technicians/<int:user_id>/delete")
+@roles_required("manager")
+def delete_technician(user_id):
+    member = get_technician(user_id)
+    linked = db.session.scalar(db.select(
+        db.select(Issue.id).where(Issue.technician_id == user_id).exists()
+        | db.select(IssueRating.issue_id).where(IssueRating.technician_id == user_id).exists()
+        | db.select(IssueStatusHistory.id).where(IssueStatusHistory.changed_by_id == user_id).exists()
+    ))
+    if linked:
+        flash("Bakım kaydı bulunan teknisyen silinemez.", "danger")
+    else:
+        db.session.delete(member)
+        try:
+            db.session.commit()
+            flash("Teknisyen silindi.", "success")
+        except IntegrityError:
+            db.session.rollback()
+            flash("Bakım kaydı bulunan teknisyen silinemez.", "danger")
+    return redirect(url_for("main.rooms"))
+
+
 @main_bp.post("/team/new")
 @roles_required("manager")
 def create_team_member():
+    return save_team_member()
+
+
+def save_team_member(member=None):
+    creating = member is None
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
-    role = request.form.get("role", "")
-    skill_names = list(dict.fromkeys(value.strip()[:80] for value in request.form.get("skills", "").split(",") if value.strip()))[:10]
-    if role not in {"technician", "manager"} or len(name) < 2 or "@" not in email or len(password) < 8 or db.session.scalar(db.select(User.id).where(User.email == email)):
-        flash("Hesap bilgileri geçersiz veya e-posta adresi zaten kullanılıyor. Şifre en az 8 karakter olmalıdır.", "danger")
+    role = request.form.get("role", "") if creating else member.role
+    skills = technician_skills() if role == "technician" else []
+    duplicate = db.select(User.id).where(func.lower(User.email) == email)
+    if not creating:
+        duplicate = duplicate.where(User.id != member.id)
+    if (role not in {"technician", "manager"} or not 2 <= len(name) <= 100
+            or len(email) > 255 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+            or (creating and not 8 <= len(password) <= 128)
+            or skills is None or db.session.scalar(duplicate)):
+        flash("Hesap bilgilerini, e-postayı ve uzmanlıkları kontrol edin.", "danger")
         return redirect(url_for("main.rooms"))
-    member = User(name=name, email=email, role=role)
-    member.set_password(password)
-    if role == "technician":
-        for skill_name in skill_names[:10]:
-            skill = db.session.scalar(db.select(MaintenanceSkill).where(MaintenanceSkill.name == skill_name))
-            if skill is None:
-                skill = MaintenanceSkill(name=skill_name[:80])
-            member.skills.append(skill)
-    db.session.add(member)
-    db.session.commit()
-    flash("Hesap oluşturuldu. Giriş bilgilerini teknisyene güvenli şekilde iletin.", "success")
+    if creating:
+        member = User(role=role)
+        member.set_password(password)
+        db.session.add(member)
+    member.name, member.email = name, email
+    member.skills = skills
+    try:
+        db.session.commit()
+        flash("Hesap oluşturuldu. Giriş bilgilerini teknisyene güvenli şekilde iletin." if creating
+              else "Teknisyen güncellendi.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Hesap bilgilerini, e-postayı ve uzmanlıkları kontrol edin.", "danger")
     return redirect(url_for("main.rooms"))
 
 

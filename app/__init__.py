@@ -2,38 +2,62 @@ import os
 from pathlib import Path
 
 from flask import Flask, flash as flask_flash, jsonify, redirect, render_template, request, url_for
-from sqlalchemy import event
-from sqlalchemy.engine import Engine
+from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 from flask_wtf.csrf import CSRFError
 
 from .extensions import csrf, db, login_manager, migrate
 from .i18n import get_language, language_bp, translate
 
 
-@event.listens_for(Engine, "connect")
-def enable_sqlite_foreign_keys(connection, record):
-    if connection.__class__.__module__.startswith("sqlite3"):
-        cursor = connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+def database_url(testing=False):
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if env_file.is_file():
+        load_dotenv(env_file)
+    elif os.name == "nt" and not os.getenv("DATABASE_URL"):
+        load_dotenv(Path(os.environ["LOCALAPPDATA"]) / "YurtTakip/pg18/local.env")
+    key = "TEST_DATABASE_URL" if testing else "DATABASE_URL"
+    value = os.getenv(key)
+    if not value:
+        raise ValueError(f"{key} must specify a PostgreSQL database")
+    url = make_url(value)
+    if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"} or not url.database:
+        raise ValueError("Only PostgreSQL is supported")
+    if testing and (not url.database.endswith("_test") or url.database == database_url().database):
+        raise ValueError("Use a separate PostgreSQL database ending in _test")
+    return url.set(drivername="postgresql+psycopg")
 
 
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
+    config = dict(test_config or {})
+    if "SQLALCHEMY_DATABASE_URI" in config:
+        raise ValueError("Configure PostgreSQL through DATABASE_URL or TEST_DATABASE_URL")
+    url = database_url(config.get("TESTING", False))
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", "local-development-key-change-before-deploying"),
-        SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///dorm_maintenance.db"),
+        SQLALCHEMY_DATABASE_URI=url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,
         UPLOAD_FOLDER=str(Path(app.instance_path) / "uploads"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
     )
-    if test_config:
-        app.config.update(test_config)
+    render = os.getenv("RENDER") == "true" and not config.get("TESTING")
+    if render:
+        from .deployment import configure_render, register_schema
+        configure_render(app, url)
+    app.config.update(config)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     db.init_app(app)
+    if render:
+        register_schema(app)
+
+    @app.get("/healthz")
+    def health():
+        return jsonify(status="ok")
+
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)

@@ -198,6 +198,7 @@ _CATALOG = {
 }
 
 _CATALOG["en"].update({
+    "Fotoğraf yüklenemedi. Lütfen tekrar deneyin.": "Photo upload failed. Please try again.",
     "Ana gezinme": "Main navigation", "Menüyü kapat": "Close menu", "Çalışma alanı": "Workspace",
     "Yönetim": "Management", "Temayı değiştir": "Change theme", "Görünüm": "Appearance",
     "Talep adımları": "Request steps", "Sorunu ve fotoğrafı paylaşın.": "Share the issue and a photo.",
@@ -265,6 +266,7 @@ _CATALOG["en"].update({
     "Ortalama öğrenci puanı": "Average student rating", "değerlendirme": "ratings", "Henüz değerlendirme yok": "No ratings yet",
 })
 _CATALOG["ar"].update({
+    "Fotoğraf yüklenemedi. Lütfen tekrar deneyin.": "تعذر رفع الصورة. حاول مرة أخرى.",
     "Ana gezinme": "القائمة الرئيسية", "Menüyü kapat": "إغلاق القائمة", "Çalışma alanı": "مساحة العمل",
     "Yönetim": "الإدارة", "Temayı değiştir": "تغيير السمة", "Görünüm": "المظهر",
     "Talep adımları": "خطوات الطلب", "Sorunu ve fotoğrafı paylaşın.": "أرسل المشكلة وصورة لها.",
@@ -329,6 +331,42 @@ _CATALOG["ar"].update({
     "1 ile 5 yıldız arasında bir puan seçin; yorum en fazla 1000 karakter olabilir.": "اختر تقييمًا من نجمة إلى خمس نجوم. الحد الأقصى للتعليق 1000 حرف.",
     "Değerlendirmeniz kaydedildi. Teşekkür ederiz.": "حُفظ تقييمك. شكرًا لك.",
     "Ortalama öğrenci puanı": "متوسط تقييم الطلاب", "değerlendirme": "تقييمات", "Henüz değerlendirme yok": "لا توجد تقييمات بعد",
+})
+
+
+_CATALOG["en"]["Talep #{id} düzenle"] = "Edit request #{id}"
+_CATALOG["ar"]["Talep #{id} düzenle"] = "تعديل الطلب رقم {id}"
+
+
+_CATALOG["en"].update({
+    "Arıza geçmişi": "Maintenance history",
+    "Teknisyeni düzenle": "Edit technician",
+    "Teknisyeni sil": "Delete technician",
+    "Teknisyen hesabı silinsin mi?": "Delete this technician account?",
+    "Uzmanlıklar (virgülle ayırın, en fazla 10)": "Skills (comma-separated, up to 10)",
+    "Açılış tarihi": "Opened",
+    "Kapanış tarihi": "Closed",
+    "Çözüm süresi (dk)": "Resolution time (min)",
+    "Bu oda için arıza kaydı yok.": "No requests for this room.",
+    "Bakım kaydı bulunan teknisyen silinemez.": "Technicians with maintenance records cannot be deleted.",
+    "Teknisyen silindi.": "Technician deleted.",
+    "Teknisyen güncellendi.": "Technician updated.",
+    "Hesap bilgilerini, e-postayı ve uzmanlıkları kontrol edin.": "Check account details, email availability and skills."
+})
+_CATALOG["ar"].update({
+    "Arıza geçmişi": "سجل الأعطال",
+    "Teknisyeni düzenle": "تعديل الفني",
+    "Teknisyeni sil": "حذف الفني",
+    "Teknisyen hesabı silinsin mi?": "هل تريد حذف حساب الفني؟",
+    "Uzmanlıklar (virgülle ayırın, en fazla 10)": "التخصصات (حتى 10، افصل بينها بفاصلة إنجليزية)",
+    "Açılış tarihi": "تاريخ البلاغ",
+    "Kapanış tarihi": "تاريخ الإغلاق",
+    "Çözüm süresi (dk)": "مدة الإصلاح بالدقائق",
+    "Bu oda için arıza kaydı yok.": "لا توجد بلاغات لهذه الغرفة.",
+    "Bakım kaydı bulunan teknisyen silinemez.": "لا يمكن حذف فني مرتبط بسجلات صيانة.",
+    "Teknisyen silindi.": "تم حذف الفني.",
+    "Teknisyen güncellendi.": "تم تعديل بيانات الفني.",
+    "Hesap bilgilerini, e-postayı ve uzmanlıkları kontrol edin.": "تحقق من بيانات الحساب وعدم تكرار البريد الإلكتروني وصحة التخصصات."
 })
 
 

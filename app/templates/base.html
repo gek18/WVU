@@ -19,6 +19,7 @@
 <body class="lang-{{ current_language }}">
 <a class="skip-link" href="#main-content">{{ t('İçeriğe geç') }}</a>
 <div class="app-frame" data-app-shell data-theme="soft">
+  <script>try{if(localStorage.getItem('yurttakip-theme')==='night'){document.querySelector('[data-app-shell]').dataset.theme='night'}}catch(e){}</script>
   <aside class="side-rail" id="site-navigation" aria-label="{{ t('Ana gezinme') }}">
     <div class="rail-heading">
       <a class="university-brand" href="{{ url_for('main.index') }}">

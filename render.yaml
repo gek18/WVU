@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: yurttakip-structacode
+    runtime: python
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python prepare_render.py && gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60 run:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: MANAGER_EMAIL
+        sync: false
+      - key: MANAGER_PASSWORD
+        sync: false

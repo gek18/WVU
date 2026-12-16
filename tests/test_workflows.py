@@ -1,5 +1,8 @@
 import io
-import shutil
+from unittest.mock import patch
+import tempfile
+import uuid
+from sqlalchemy import text
 import unittest
 from pathlib import Path
 
@@ -10,17 +13,22 @@ from app.models import Issue, IssueRating, IssueStatusHistory, MaintenanceSkill,
 
 class ApplicationWorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.upload_dir = Path.cwd() / "instance" / "test-uploads"
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        uploads = tempfile.TemporaryDirectory()
+        self.addCleanup(uploads.cleanup)
+        self.upload_dir = Path(uploads.name)
+        self.schema = "test_" + uuid.uuid4().hex
         self.app = create_app({
             "TESTING": True,
             "SECRET_KEY": "test-secret-key",
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
             "WTF_CSRF_ENABLED": False,
+            "SQLALCHEMY_ENGINE_OPTIONS": {"connect_args": {"options": f"-c search_path={self.schema}"}},
             "UPLOAD_FOLDER": str(self.upload_dir),
         })
         self.context = self.app.app_context()
         self.context.push()
+        self.addCleanup(self.cleanup_database)
+        db.session.execute(text(f"CREATE SCHEMA {self.schema}"))
+        db.session.commit()
         db.create_all()
         self.client = self.app.test_client()
         self.manager = self.make_user("manager@example.test", "manager")
@@ -31,11 +39,12 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.add(self.room)
         db.session.commit()
 
-    def tearDown(self):
+    def cleanup_database(self):
         db.session.remove()
-        db.drop_all()
+        with db.engine.begin() as connection:
+            connection.execute(text(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE"))
+        db.engine.dispose()
         self.context.pop()
-        shutil.rmtree(self.upload_dir, ignore_errors=True)
 
     def make_user(self, email, role):
         user = User(name=email.split("@")[0].title(), email=email, role=role)
@@ -74,6 +83,60 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.add(IssueStatusHistory(issue_id=issue.id, changed_by_id=self.student.id, to_status="open", note="Created"))
         db.session.commit()
         return issue
+
+    def test_technician_management(self):
+        self.login(self.manager.email)
+        uid = self.technician.id
+        path = f"/technicians/{uid}"
+        page = self.client.get("/rooms").get_data(as_text=True)
+        self.assertIn(path + "/edit", page)
+        self.assertIn(path + "/delete", page)
+        data = dict(name="Ada", email="ADA@example.test", skills="Water, Water, HVAC")
+        self.client.post(path + "/edit", data=data)
+        self.assertEqual(self.technician.email, "ada@example.test")
+        self.assertEqual({s.name for s in self.technician.skills}, {"Water", "HVAC"})
+        self.assertTrue(self.technician.check_password("password123"))
+        self.client.post(path + "/edit", data=dict(data, email=self.student.email, name="Invalid"))
+        self.assertEqual(self.technician.name, "Ada")
+        self.client.post(path + "/edit", data=dict(data, skills="HVAC"))
+        self.assertEqual([s.name for s in self.technician.skills], ["HVAC"])
+        self.client.post(path + "/delete")
+        self.assertIsNone(db.session.get(User, uid))
+
+    def test_technician_records_protected(self):
+        self.login(self.manager.email)
+        issue = self.make_issue(status="closed", technician_id=self.technician.id)
+        self.assertEqual(self.client.post(f"/technicians/{self.technician.id}/delete").status_code, 302)
+        db.session.expire_all()
+        self.assertEqual(issue.technician.email, "tech@example.test")
+        for action in ("edit", "delete"):
+            self.assertEqual(self.client.post(f"/technicians/{self.student.id}/{action}").status_code, 404)
+
+    def test_room_history(self):
+        self.login(self.manager.email)
+        path = f"/rooms/{self.room.id}/history"
+        self.assertIn(path, self.client.get("/rooms").get_data(as_text=True))
+        self.assertEqual(self.client.get(path).status_code, 200)
+        old = self.make_issue(status="closed", technician_id=self.technician.id)
+        old.closed_at, old.resolution_minutes = old.created_at, 0
+        self.make_issue(title="New problem")
+        other = Room(building="B", number="101")
+        db.session.add(other)
+        db.session.commit()
+        self.make_issue(room=other, title="Other room")
+        html = self.client.get(path).get_data(as_text=True)
+        self.assertLess(html.index("New problem"), html.index("Broken sink"))
+        self.assertIn(f"/issues/{old.id}", html)
+        self.assertIn("Tech", html)
+        self.assertNotIn("Other room", html)
+
+    def test_management_access(self):
+        for user in (self.student, self.technician):
+            self.login(user.email)
+            self.assertEqual(self.client.get(f"/rooms/{self.room.id}/history").status_code, 403)
+            for action in ("edit", "delete"):
+                self.assertEqual(self.client.post(f"/technicians/{self.technician.id}/{action}").status_code, 403)
+            self.client.post("/logout")
 
     def test_public_pages_and_turkish_shell_render(self):
         for path, expected in [
@@ -192,6 +255,8 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn(b"Escape", script.data)
         self.assertIn(b"ArrowRight", script.data)
         self.assertIn(b"textContent", script.data)
+        self.assertIn(b'data-bs-dismiss="alert"', script.data)
+        self.assertIn(b"closest('.alert')", script.data)
         script.close()
 
         self.make_issue()
@@ -208,6 +273,8 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn(b"prefers-reduced-motion", response.data)
         self.assertIn(b"--forest-panel", response.data)
         self.assertIn(b'[data-theme="night"] .page-shell :is', response.data)
+        self.assertIn(b'[data-theme="night"] .page-shell .auth-layout', response.data)
+        self.assertIn(b'[data-theme="night"] .page-shell .role-login-link strong', response.data)
         response.close()
 
     def test_student_rates_assigned_technician_after_issue_is_closed(self):
@@ -288,6 +355,48 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.refresh(assignment)
         self.assertIsNotNone(assignment.end_date)
 
+    @patch("app.storage.HTTPSConnection")
+    def test_private_cloud_photo(self, connection):
+        self.assign_room()
+        self.login(self.student.email)
+        self.app.config.update(STORAGE_HOST="demo.supabase.co", SUPABASE_SECRET_KEY="sb_secret_fake")
+        http = connection.return_value
+        response = http.getresponse.return_value
+        response.status = 200
+        png = b"\x89PNG\r\n\x1a\n"
+        response.read.return_value = png
+
+        def upload():
+            return self.client.post("/issues/new", data={
+                "title": "Broken sink", "description": "Water is leaking under the sink.",
+                "photo": (io.BytesIO(png), "sink.png"),
+            })
+
+        response.status = 503
+        self.assertEqual(upload().status_code, 503)
+        self.assertIsNone(Issue.query.first())
+        response.status = 200
+        self.assertEqual(upload().status_code, 302)
+        issue = Issue.query.one()
+        path = f"/issues/{issue.id}"
+        self.assertFalse((self.upload_dir / issue.photo_filename).exists())
+        self.assertEqual(http.request.call_args.args[0], "POST")
+        self.assertEqual(http.request.call_args.kwargs["headers"]["apikey"], "sb_secret_fake")
+        photo = self.client.get(path + "/photo")
+        self.assertEqual(photo.data, png)
+        self.assertIn("no-store", photo.headers["Cache-Control"])
+        self.assertIn("/object/authenticated/", http.request.call_args.args[1])
+        self.client.post("/logout")
+        self.login(self.other_student.email)
+        http.reset_mock()
+        self.assertEqual(self.client.get(path + "/photo").status_code, 403)
+        http.request.assert_not_called()
+        self.client.post("/logout")
+        self.login(self.student.email)
+        self.assertEqual(self.client.post(path + "/delete").status_code, 302)
+        self.assertEqual(http.request.call_args.args[0], "DELETE")
+        self.assertIsNone(Issue.query.first())
+
     def test_student_issue_create_update_photo_and_ownership(self):
         self.assign_room()
         self.login("student@example.test")
@@ -366,7 +475,6 @@ class ApplicationWorkflowTests(unittest.TestCase):
         csrf_app = create_app({
             "TESTING": True,
             "SECRET_KEY": "test-secret-key",
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
             "UPLOAD_FOLDER": str(self.upload_dir),
         })
         csrf_client = csrf_app.test_client()

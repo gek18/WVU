@@ -1,18 +1,17 @@
 from functools import wraps
-from pathlib import Path
 from uuid import uuid4
 
-from flask import Blueprint, abort, current_app, flash as flask_flash, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, abort, current_app, flash as flask_flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy.exc import IntegrityError
-from werkzeug.utils import secure_filename
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from . import storage
 from .extensions import db
 from .i18n import translate
 from .models import Issue, IssueRating, IssueStatusHistory, MaintenanceSkill, RoomAssignment, User, utcnow
 
 issues_bp = Blueprint("issues", __name__)
-ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+ALLOWED_EXTENSIONS = storage.TYPES
 
 
 def flash(message, category=None):
@@ -65,8 +64,7 @@ def create_issue():
             if extension not in ALLOWED_EXTENSIONS:
                 flash("Görsel JPG, PNG veya WEBP biçiminde olmalıdır.", "danger")
                 return render_template("issues/new.html"), 400
-            safe_name = secure_filename(photo.filename)
-            filename = f"{uuid4().hex}_{safe_name[:100]}"
+            filename = f"{uuid4().hex}.{extension}"
             signature = photo.stream.read(12)
             photo.stream.seek(0)
             valid_signature = (
@@ -77,12 +75,22 @@ def create_issue():
             if not valid_signature:
                 flash("Dosya içeriği geçerli bir görsel gibi görünmüyor.", "danger")
                 return render_template("issues/new.html"), 400
-            photo.save(Path(current_app.config["UPLOAD_FOLDER"]) / filename)
+            try:
+                storage.save(photo, filename)
+            except storage.StorageError:
+                flash("Fotoğraf yüklenemedi. Lütfen tekrar deneyin.", "danger")
+                return render_template("issues/new.html"), 503
         issue = Issue(student_id=current_user.id, room_id=assignment.room_id, title=title, description=description, photo_filename=filename)
-        db.session.add(issue)
-        db.session.flush()
-        db.session.add(IssueStatusHistory(issue_id=issue.id, changed_by_id=current_user.id, from_status=None, to_status="open", note="Talep oluşturuldu"))
-        db.session.commit()
+        try:
+            db.session.add(issue)
+            db.session.flush()
+            db.session.add(IssueStatusHistory(issue_id=issue.id, changed_by_id=current_user.id, from_status=None, to_status="open", note="Talep oluşturuldu"))
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            if filename:
+                cleanup_photo(filename)
+            raise
         flash("Talep gönderildi.", "success")
         return redirect(url_for("issues.issue_detail", issue_id=issue.id))
     return render_template("issues/new.html")
@@ -113,7 +121,17 @@ def issue_photo(issue_id):
         abort(403)
     if not issue.photo_filename:
         abort(404)
-    return send_from_directory(current_app.config["UPLOAD_FOLDER"], issue.photo_filename)
+    try:
+        return storage.serve(issue.photo_filename)
+    except storage.StorageError:
+        abort(503)
+
+
+def cleanup_photo(filename):
+    try:
+        storage.remove(filename)
+    except (storage.StorageError, OSError):
+        current_app.logger.warning("Could not remove unreferenced photo %s", filename)
 
 
 @issues_bp.route("/issues/<int:issue_id>/edit", methods=["GET", "POST"])
@@ -147,11 +165,11 @@ def delete_issue(issue_id):
     if issue.status != "open" or issue.technician_id is not None:
         flash("İşlem başlamış bir talep silinemez.", "warning")
         return redirect(url_for("issues.issue_detail", issue_id=issue.id))
-    if issue.photo_filename:
-        photo_path = Path(current_app.config["UPLOAD_FOLDER"]) / issue.photo_filename
-        photo_path.unlink(missing_ok=True)
+    filename = issue.photo_filename
     db.session.delete(issue)
     db.session.commit()
+    if filename:
+        cleanup_photo(filename)
     flash("Açık talep silindi.", "success")
     return redirect(url_for("issues.list_issues"))
 

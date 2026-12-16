@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('Arıza geçmişi') }} · {{ room.building }} {{ room.number }}{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div><a href="{{ url_for('main.rooms') }}">{{ t('Odalar ve ekip') }}</a>
+    <h1>{{ room.building }} · {{ room.number }}</h1>
+  </div>
+</header>
+<section class="panel">
+  <div class="panel-top"><h2 class="panel-title">{{ t('Arıza geçmişi') }}</h2><span class="count-chip">{{ issues|length }}</span></div>
+  {% for issue in issues %}
+  <article class="border-top py-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <a href="{{ url_for('issues.issue_detail', issue_id=issue.id) }}" class="fw-semibold text-break">#{{ issue.id }} · {{ issue.title }}</a>
+      <span class="count-chip">{{ issue.display_status }}</span>
+    </div>
+    <dl class="row g-2 mt-1 mb-0 small">
+      {% for label, value in [
+        ('Öğrenci', issue.student.name), ('Teknisyen', issue.technician.name if issue.technician else '—'),
+        ('Açılış tarihi', issue.created_at.strftime('%d.%m.%Y %H:%M')),
+        ('Kapanış tarihi', issue.closed_at.strftime('%d.%m.%Y %H:%M') if issue.closed_at else '—'),
+        ('Çözüm süresi (dk)', issue.resolution_minutes if issue.resolution_minutes is not none else '—')
+      ] %}
+      <div class="col-6 col-md"><dt class="muted">{{ t(label) }}</dt><dd class="text-break mb-0">{{ value }}</dd></div>
+      {% endfor %}
+    </dl>
+  </article>
+  {% else %}
+  <p class="empty-state">{{ t('Bu oda için arıza kaydı yok.') }}</p>
+  {% endfor %}
+</section>
+{% endblock %}

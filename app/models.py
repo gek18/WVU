@@ -81,7 +81,7 @@ class RoomAssignment(db.Model):
     __table_args__ = (
         CheckConstraint("end_date IS NULL OR end_date >= start_date", name="ck_assignment_dates"),
         Index("uq_one_active_assignment_per_student", "student_id", unique=True,
-              sqlite_where=text("end_date IS NULL"), postgresql_where=text("end_date IS NULL")),
+              postgresql_where=text("end_date IS NULL")),
     )
 
     id = db.Column(db.Integer, primary_key=True)

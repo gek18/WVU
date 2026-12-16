@@ -93,7 +93,7 @@ def upgrade():
     with op.batch_alter_table('room_assignments', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_room_assignments_room_id'), ['room_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_room_assignments_student_id'), ['student_id'], unique=False)
-        batch_op.create_index('uq_one_active_assignment_per_student', ['student_id'], unique=True, sqlite_where=sa.text('end_date IS NULL'), postgresql_where=sa.text('end_date IS NULL'))
+        batch_op.create_index('uq_one_active_assignment_per_student', ['student_id'], unique=True, postgresql_where=sa.text('end_date IS NULL'))
 
     op.create_table('technician_skills',
     sa.Column('technician_id', sa.Integer(), nullable=False),
@@ -128,7 +128,7 @@ def downgrade():
     op.drop_table('issue_status_history')
     op.drop_table('technician_skills')
     with op.batch_alter_table('room_assignments', schema=None) as batch_op:
-        batch_op.drop_index('uq_one_active_assignment_per_student', sqlite_where=sa.text('end_date IS NULL'), postgresql_where=sa.text('end_date IS NULL'))
+        batch_op.drop_index('uq_one_active_assignment_per_student', postgresql_where=sa.text('end_date IS NULL'))
         batch_op.drop_index(batch_op.f('ix_room_assignments_student_id'))
         batch_op.drop_index(batch_op.f('ix_room_assignments_room_id'))
 
