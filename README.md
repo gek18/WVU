@@ -1,5 +1,10 @@
 # YurtTakip — Öğrenci Yurdu Arıza ve Oda Yönetimi
 
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-222D32?style=flat&logo=flask&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?style=flat&logo=postgresql&logoColor=white)
+![Render](https://img.shields.io/badge/Render-202124?style=flat&logo=render&logoColor=white)
+
 **Siirt Üniversitesi · Bilgisayar Mühendisliği · WEB VERİTABANI UYGULAMALARI**
 
 [Canlı uygulamayı aç](https://yurttakip-structacode.onrender.com/) · [Yerel kurulum](#yerel-kurulum) · [Veritabanı](#veritabanı) · [REST API](#rest-api)
