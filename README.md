@@ -1,107 +1,153 @@
-# YurtTakip — Öğrenci Yurdu Oda ve Bakım Talebi Yönetimi
+# YurtTakip — Öğrenci Yurdu Arıza ve Oda Yönetimi
 
-Web Programlama ve Veritabanı Sistemleri dersi için hazırlanmış çok dilli bir web uygulaması. Öğrenci, teknisyen ve yönetici rolleri; oda yönetimi; bakım talepleri; teknisyen ataması; durum geçmişi; öğrenci geri bildirimi ve performans raporlarını içerir. Arayüz Türkçe, İngilizce ve Arapça kullanılabilir; dil seçimi üst menüden yapılır ve Arapça görünüm RTL düzenine geçer. Üniversite logosu [Siirt Üniversitesi kurumsal kimlik sayfasındaki](https://siirt.edu.tr/detay/kurumsal-kimlik/578254.html) resim kaynağını kullanır.
+**Siirt Üniversitesi · Bilgisayar Mühendisliği · WEB VERİTABANI UYGULAMALARI**
 
-## Gereksinimler
+[Canlı uygulamayı aç](https://yurttakip-structacode.onrender.com/) · [Yerel kurulum](#yerel-kurulum) · [Veritabanı](#veritabanı) · [REST API](#rest-api)
 
-- Python 3.9 veya üzeri
-- PostgreSQL 18 ve psycopg 3
-- Bootstrap ve DM Sans için internet bağlantısı
+YurtTakip, öğrenci yurtlarında oda atamalarını ve bakım taleplerini yönetir. Öğrenci odasındaki arızayı bildirir, yönetici uygun teknisyeni görevlendirir, teknisyen de yaptığı işlemi kaydeder. Öğrenci oda değiştirse bile arıza, bildirildiği odanın geçmişinde kalır.
 
-## Windows'ta çalıştırma (PowerShell)
+![Öğrenci panelinde oda bilgileri, son talepler ve yeni bakım talebi oluşturma düğmesi](docs/images/ogrenci-paneli.png)
 
-Bu bilgisayardaki özel kurulumda PostgreSQL yalnızca 127.0.0.1:55432 üzerinde dinler. Bilgisayarı yeniden başlattıktan sonra proje klasöründe:
+## Kullanıcılar ve yetkiler
 
-```powershell
-.\.venv\Scripts\python.exe start_local.py
+| Rol | Yapabildiği işlemler |
+| --- | --- |
+| Öğrenci | Hesap açar, kendisine atanan odayı görür ve fotoğraf ekleyerek talep oluşturabilir. Yalnızca kendi taleplerini izler. Henüz atanmamış açık talebini düzenleyebilir veya silebilir. |
+| Yönetici | Odaları, yerleşimleri ve teknisyen hesaplarını yönetir. Oda geçmişini inceler, uzmanlığa göre teknisyen atar ve iş yükü raporlarını görüntüler. |
+| Teknisyen | Kendisine atanan talepleri ve fotoğrafları görür, onarımı başlatır, işlem notu ekler ve talebi kapatır. |
+
+[Öğrenci kaydı](https://yurttakip-structacode.onrender.com/register) herkese açıktır. Yönetici ve teknisyen hesaplarını yönetici oluşturur. [Giriş ekranında](https://yurttakip-structacode.onrender.com/login) hesabın rolüne uygun seçenek kullanılır.
+
+## Bakım talebi nasıl işlenir?
+
+1. **Oda ataması.** Yönetici öğrenciyi boş yeri olan bir odaya yerleştirir. Öğrenci aynı anda yalnızca bir odada kalabilir.
+2. **Bildirim.** Öğrenci başlık ve açıklama girer. İsterse JPG, PNG veya WebP fotoğraf ekler. Talep, öğrencinin etkin oda kaydına bağlanır.
+3. **Görevlendirme.** Yönetici teknisyeni seçer. Bir uzmanlık belirtilmişse uygulama bu uzmanlığın teknisyende kayıtlı olduğunu doğrular.
+4. **Onarım.** Görevli teknisyen işi başlatır ve tamamladığında kapatır. Durum geçmişi her değişikliğin zamanını ve işlemi yapan kişiyi gösterir.
+5. **Geri bildirim.** Talep sahibi, kapanan iş için bir kez 1–5 yıldız verebilir ve yorum yazabilir.
+
+### Talep ayrıntıları
+
+Örnek kayıtta öğrenci masa lambasının yanmadığını bildirmiştir. Durum çizelgesinde görevlendirme, onarım ve kapanış saatleri birlikte görülebilir.
+
+![Masa lambası arızasının durum geçmişi, teknisyen notları ve öğrenci puanı](docs/images/ariza-detayi.png)
+
+### Teknisyen raporu
+
+Çözüm süresi, bildirimin açılması ile kapanması arasındaki süredir. Örnekte 09.10’da açılıp 09.45’te kapanan talebin çözüm süresi 35 dakikadır. Raporda bu değer bir ondalık basamakla 0,6 saat olarak görünür. Açık talepler süre ortalamasına katılmaz.
+
+![Yönetici raporunda atanan ve kapatılan talepler, ortalama çözüm süresi ve öğrenci puanı](docs/images/teknisyen-raporu.png)
+
+Ekran görüntülerinde örnek veriler kullanılmıştır. Arayüz Türkçe, İngilizce ve Arapçayı destekler. Arapçada sayfa yönü sağdan sola döner. Kullanıcı açık ve koyu tema arasında geçiş yapabilir.
+
+## Teknolojiler
+
+| Katman | Kullanılan araçlar |
+| --- | --- |
+| Web uygulaması | Python 3.12, Flask, Jinja, Bootstrap, CSS ve JavaScript |
+| Kimlik ve oturum | Flask-Login, Flask-WTF ve Werkzeug |
+| Veri erişimi | PostgreSQL, SQLAlchemy, psycopg, Flask-Migrate ve Alembic |
+| Barındırma | Render üzerinde Gunicorn, Supabase üzerinde PostgreSQL ve özel dosya depolama |
+
+## Veritabanı
+
+Sekiz tablo kullanıcıları, oda yerleşimlerini ve bakım kayıtlarını birbirine bağlar. Diyagramdaki ilişki adları, iki tabloyu bağlayan yabancı anahtarları gösterir.
+
+```mermaid
+erDiagram
+    users ||--o{ room_assignments : student_id
+    users o|--o{ room_assignments : assigned_by_id
+    rooms ||--o{ room_assignments : room_id
+    rooms ||--o{ issues : room_id
+    users ||--o{ issues : student_id
+    users o|--o{ issues : technician_id
+    users ||--o{ technician_skills : technician_id
+    maintenance_skills ||--o{ technician_skills : skill_id
+    issues ||--o{ issue_status_history : issue_id
+    users o|--o{ issue_status_history : changed_by_id
+    issues ||--o| issue_ratings : issue_id
+    users ||--o{ issue_ratings : technician_id
 ```
 
-Diğer kurulumlarda PostgreSQL sunucusunda ayrı sahipleri olan `dorm_maintenance` ve `dorm_maintenance_test` veritabanlarını oluşturun. Test rolüne yalnızca test veritabanına erişim verin. Aşağıdaki kurulumda .env dosyasına kendi bağlantı adreslerinizi ve rastgele bir SECRET_KEY yazın.
+- **Oda doluluğu.** Kısmi benzersiz indeks, öğrenci başına tek etkin atamaya izin verir. Yönetici yerleştirme yaparken uygulama oda satırını kilitler ve kapasiteyi aynı işlem içinde denetler.
+- **Uzmanlıklar.** Bir teknisyenin birden fazla uzmanlığı olabilir. Aynı uzmanlık birden fazla teknisyene bağlanabilir. `technician_skills` tablosundaki birleşik anahtar aynı eşleşmenin tekrarlanmasını önler.
+- **Kayıt geçmişi.** Geçmiş ataması veya arıza kaydı bulunan bir oda silinemez. `issue_ratings.issue_id` birincil anahtarı, aynı talebe ikinci bir puan verilmesini engeller.
+
+[Tablo alanları ve normalleştirme gerekçeleri](docs/database-design.md) · [SQLAlchemy modelleri](app/models.py)
+
+## Güvenlik ve dosya erişimi
+
+- Werkzeug parolaların özetini üretir. Flask-Login oturumu yönetir. Canlı ortamda oturum çerezi `Secure`, `HttpOnly` ve `SameSite=Lax` ayarlarını kullanır.
+- Sunucu her talep ve fotoğraf isteğinde rolü ve kullanıcının kayıtla ilişkisini denetler. Arayüzde bir bağlantının gizlenmesi tek başına erişim izni sağlamaz.
+- SQLAlchemy sorgu değerlerini parametre olarak bağlar. Jinja, HTML şablonlarında kullanıcı metinlerini otomatik olarak kaçış dizilerine dönüştürür. Flask-WTF, veri değiştiren isteklerde CSRF belirtecini doğrular.
+- Fotoğraf uzantısı ve dosya imzası kontrol edilir. Formun tamamı için istek sınırı 5 MB’tır. Canlı ortamda fotoğraflar Supabase Storage içindeki özel `issue-photos` alanında, yerel kurulumda `instance/uploads/` dizininde saklanır.
+
+## Yerel kurulum
+
+Python 3.12, Git ve çalışan bir PostgreSQL sunucusu gerekir. Aşağıdaki komutlar Windows PowerShell içindir.
+
+### 1. Kaynak kodunu ve bağımlılıkları hazırlayın
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+git clone https://github.com/gek18/WVU.git
+cd WVU
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env
-flask --app run.py db upgrade
-flask --app run.py create-manager
-flask --app run.py run --debug
 ```
 
-`http://127.0.0.1:5000` adresini açın. Yönetici hesabıyla oturum açıp odaları ve teknisyenleri ekleyin. Sonra bir öğrenci hesabı oluşturup odaya atayın.
+### 2. PostgreSQL bağlantısını ayarlayın
 
-PowerShell sanal ortamı etkinleştirmeyi engellerse yalnızca mevcut terminal oturumu için şu komutu çalıştırıp etkinleştirme adımını tekrarlayın:
+PostgreSQL’de uygulamaya özel bir kullanıcı ve bu kullanıcının sahibi olduğu boş bir `dorm_maintenance` veritabanı oluşturun. Kullanıcının şema içinde tablo ve indeks oluşturabilmesi gerekir.
+
+[.env.example](.env.example) dosyasındaki örnek değerleri yerel `.env` dosyanızda değiştirin.
+
+| Değişken | Açıklama |
+| --- | --- |
+| `SECRET_KEY` | Oturum imzası için rastgele bir değer. Üretmek için `py -3.12 -c "import secrets; print(secrets.token_hex(32))"` çalıştırın. |
+| `DATABASE_URL` | Uygulama bağlantısı. Örnekteki kullanıcı, parola, sunucu, port ve veritabanını kendi kurulumunuza göre düzenleyin. Paroladaki özel karakterleri URL biçiminde kodlayın. |
+| `TEST_DATABASE_URL` | Yalnızca testler için gereklidir. Ayrı bir kullanıcıyla erişilen, adı `_test` ile biten farklı bir PostgreSQL veritabanı kullanın. |
+
+`.env` dosyasını, bağlantı bilgilerini, yüklenen fotoğrafları ve veritabanı yedeklerini kaynak koduyla paylaşmayın.
+
+### 3. Tabloları oluşturun ve uygulamayı başlatın
 
 ```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\python.exe -m flask --app run db upgrade
+.\.venv\Scripts\python.exe -m flask --app run create-manager
+.\.venv\Scripts\python.exe -m flask --app run run
 ```
 
-## Roller ve işlevler
+`create-manager` komutunu ilk yönetici hesabını oluştururken bir kez çalıştırın. Sonraki açılışlarda yalnızca son komut yeterlidir.
 
-- **Öğrenci:** Hesap oluşturur, kendisine atanan odayı görür, fotoğraflı bakım talebi gönderir, yalnızca kendi taleplerini takip eder. Atanmamış açık talebi düzenleyebilir veya silebilir.
-- **Yönetici:** Oda ekler, düzenler, siler (yalnızca geçmiş kaydı yoksa), öğrencilere oda atar, atamayı sonlandırır, teknisyen/yönetici hesapları açar, teknisyen bilgilerini düzenler, bakım kaydı olmayan teknisyenleri siler, oda bazında arıza geçmişini görüntüler, talepleri teknisyenlere yönlendirir ve raporları inceler.
-- **Teknisyen:** Yalnızca kendisine atanan talepleri görüntüler; onarıma başlatır ve talebi kapatır.
+[Yerel giriş ekranını](http://127.0.0.1:5000/login) açın. Yönetici hesabıyla bir oda ve teknisyen oluşturun. Öğrenci kaydından sonra **Odalar ve Ekip** ekranından öğrenciye oda atayın. Öğrenci artık bakım talebi açabilir.
 
-Giriş sayfası `/login` üzerinden öğrenci, teknisyen veya yönetici giriş ekranlarından biri seçilir. Doğrudan yollar `/login/student`, `/login/technician` ve `/login/manager` şeklindedir; her ekran yalnızca kendi rolündeki hesabı kabul eder. Öğrenci, kendisine ait ve teknisyen tarafından kapatılmış talep başına 1–5 yıldız ve isteğe bağlı yorum gönderebilir.
+### Testler
 
-Durum akışı: `open` → `assigned` → `in_progress` → `closed`. Her geçişte kullanıcı, zaman, önceki ve yeni durum kaydedilir. Görseller JPG/PNG/WEBP olmalı ve 5 MB sınırını aşmamalıdır.
-
-## Veritabanı ve geçişler
-
-Şema sekiz ilişkili tablo içerir: `users`, `rooms`, `room_assignments`, `maintenance_skills`, `technician_skills`, `issues`, `issue_status_history` ve `issue_ratings`. ER diyagramı ve 3NF gerekçesi [`docs/database-design.md`](docs/database-design.md) dosyasında; rubrik bazlı mevcut ilerleme değerlendirmesi [`docs/rubric-progress.md`](docs/rubric-progress.md) dosyasındadır.
-
-Şema modelinde değişiklik yaptıktan sonra:
+`TEST_DATABASE_URL` için örneğin `dorm_maintenance_test` adlı ayrı bir veritabanı oluşturun. Test kullanıcısına yalnızca test veritabanında şema oluşturma ve silme yetkisi verin.
 
 ```powershell
-flask --app run.py db migrate -m "describe schema change"
-flask --app run.py db upgrade
+.\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-Mevcut kurulumlarda bu sürüme geçerken `flask --app run.py db upgrade` komutunu çalıştırarak `issue_ratings` tablosunu oluşturun.
+Testler geçici şemalarda çalışır. Kapsamda rol denetimleri, oda kapasitesi, fotoğraf erişimi, durum geçişleri, API yanıtları ve CSRF koruması bulunur.
 
 ## REST API
 
-API aynı oturum ve rol denetimlerini kullanır. CSRF koruması açıktır. Tarayıcı tabanlı JSON POST/PATCH istekleri `X-CSRFToken` başlığında HTML içindeki `<meta name="csrf-token">` değerini göndermelidir.
+API, web arayüzüyle aynı oturumu ve yetki kurallarını kullanır. JSON biçimindeki POST ve PATCH isteklerinde `Content-Type: application/json` başlığını ve sayfadaki `meta[name="csrf-token"]` değerini taşıyan `X-CSRFToken` başlığını gönderin.
 
-| Yöntem | Yol | Yetki |
-|---|---|---|
-| GET | `/api/issues` | Oturum açmış kullanıcı; sonuçlar role göre süzülür |
-| GET | `/api/issues/<id>` | Talebin sahibi öğrenci, atanmış teknisyen veya yönetici |
-| POST | `/api/issues` | Etkin oda ataması bulunan öğrenci |
-| PATCH | `/api/issues/<id>/status` | Yalnızca o talebe atanmış teknisyen |
-| GET | `/api/reports/technicians` | Yönetici |
+| Yöntem | Yol | Kullanım |
+| --- | --- | --- |
+| GET | `/api/issues` | Oturum açan kullanıcının görebildiği talepleri listeler. |
+| GET | `/api/issues/{id}` | Talep sahibine, görevli teknisyene veya yöneticiye ayrıntıları döndürür. |
+| POST | `/api/issues` | Etkin oda ataması olan öğrencinin başlık ve açıklamayla talep açmasını sağlar. |
+| PATCH | `/api/issues/{id}/status` | Atanan teknisyen durumu önce `in_progress`, ardından `closed` olarak günceller. |
+| GET | `/api/reports/technicians` | Yöneticiye teknisyen bazında atanan ve kapanan talep sayılarını ve dakika cinsinden ortalama çözüm süresini döndürür. |
 
-POST örneği: `{"title":"Su sızıntısı","description":"Lavabonun altında bu sabahtan beri su sızıyor."}`. PATCH örneği: `{"status":"in_progress"}`. API JSON hata metinleri oturum diline göre çevrilir; makine tarafından kullanılan alan adları, durum kodları ve durum değerleri sabit kalır.
+## Canlı ortam
 
-## PostgreSQL
+[Render yapılandırması](render.yaml), Gunicorn ile Flask uygulamasını başlatır. [Başlangıç betiği](prepare_render.py) Supabase üzerinde `yurttakip` şemasını, özel fotoğraf alanını ve ilk yönetici hesabını hazırlar. Yerel kayıtlar kendiliğinden aktarılmaz.
 
-Tüm ortamlarda PostgreSQL kullanılır. DATABASE_URL uygulamaya, TEST_DATABASE_URL ise adı _test ile biten ayrı test veritabanına bağlanır. Her test kendi geçici şemasında çalışır. Bağlantı adresleri için .env.example dosyasına bakın. Bu bilgisayarda .env ve DATABASE_URL yoksa ayarlar %LOCALAPPDATA%/YurtTakip/pg18/local.env dosyasından okunur.
+Render ortam değişkenlerinde `DATABASE_URL` için Supabase **Session pooler** bağlantısını (5432), `SUPABASE_SECRET_KEY` için yalnızca sunucuda kullanılacak gizli anahtarı tanımlayın. İlk yönetici için `MANAGER_EMAIL` ve 12–128 karakterlik `MANAGER_PASSWORD` gerekir. Render, `SECRET_KEY` değerini otomatik üretir.
 
-Boş veritabanında `flask --app run.py db upgrade` mevcut geçişleri uygular. `deliverables/dorm_maintenance.sql` kişisel veri içermeyen şema örneğidir. Bu örneği ayrı bir boş veritabanında psql ile inceleyebilirsiniz. Aynı veritabanına hem SQL örneğini hem de geçişleri uygulamayın. Yedek alırken PostgreSQL verilerinin yanı sıra instance/uploads dizinini de koruyun.
-
-## Dağıtım notları
-
-- Dağıtım ortamında `SECRET_KEY` değerini uzun ve rastgele bir ortam değişkeniyle değiştirin.
-- Üretimde `--debug` kullanmayın; HTTPS ve uygun bir WSGI sunucusu kullanın.
-- Oturum çerezlerinin güvenliğini ve veritabanı ayarlarını barındırma ortamınıza göre yapılandırın.
-
-## Testler
-
-Proje kök klasöründe sanal ortam etkin durumdayken tüm birim ve entegrasyon testlerini çalıştırın:
-
-```powershell
-python -m unittest discover -v
-```
-
-Testler, ayrı PostgreSQL test veritabanı kullanarak oturum açma, rol yetkileri, oda atamaları, fotoğraflı talepler, teknisyen iş akışı, rapor API'si ve CSRF korumasını denetler.
-
-### Render ve Supabase
-
-1. Yeni bir Supabase projesi açın. Connect → Session pooler bağlantı adresini (5432) alın. Parola bölümüne gerçek veritabanı parolasını URL kodlamasıyla yerleştirin. API Keys bölümünden sunucuya özel sb_secret_ anahtarını alın.
-2. Render üzerinde New → Blueprint ile render.yaml içeren GitHub dalını seçin. DATABASE_URL, SUPABASE_SECRET_KEY, MANAGER_EMAIL ve MANAGER_PASSWORD (12–128 karakter) değerlerini yalnızca Render paneline girin. SECRET_KEY otomatik oluşturulur.
-3. Başlangıç komutu yurttakip şemasını, özel issue-photos alanını ve ilk yöneticiyi hazırlar. Yerel kayıtlar yüklenmez. İlk girişten sonra MANAGER_EMAIL ve MANAGER_PASSWORD ortam değişkenlerini kaldırabilirsiniz.
-4. Önce onrender.com adresinde giriş, oda atama, fotoğraf yükleme ve erişim denetimini sınayın. Ardından Custom Domains bölümünde structacode.studio adresini ekleyin. Cloudflare DNS üzerinde Render’ın verdiği hedefi kullanın. Sertifika doğrulanana kadar DNS only seçin.
-
-Ücretsiz Render hizmeti 15 dakika boşta kalınca uyuyabilir. Supabase düşük kullanımda projeyi bir hafta sonra duraklatabilir. Sunumdan önce iki hizmeti de kontrol edin.
+Ücretsiz barındırmada uzun süre kullanılmayan uygulamanın ilk açılışı gecikebilir. Supabase projesi duraklatılırsa bağlantının yeniden kurulabilmesi için projenin Supabase panelinden etkinleştirilmesi gerekir.
