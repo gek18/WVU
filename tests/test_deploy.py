@@ -46,11 +46,22 @@ class DeploymentTests(unittest.TestCase):
             with db.engine.begin() as con:
                 con.exec_driver_sql("CREATE SCHEMA yurttakip")
             try:
+                upgrade(revision="ea623d82ceaa")
+                with db.engine.begin() as con:
+                    con.exec_driver_sql(
+                        "INSERT INTO users (name, email, role, password_hash, created_at) "
+                        "VALUES ('Ada', 'ada@example.test', 'student', '!', NOW())"
+                    )
                 upgrade()
+                existing = User.query.one()
+                self.assertTrue(existing.is_active)
+                self.assertEqual(existing.session_version, 0)
+                self.assertEqual(existing.email, "ada@example.test")
+                self.assertEqual(existing.password_hash, "!")
                 bootstrap_manager()
                 bootstrap_manager()
                 self.assertEqual(db.session.scalar(db.text("select current_schema()")), "yurttakip")
-                self.assertTrue(User.query.one().check_password("only-for-testing"))
+                self.assertTrue(User.query.filter_by(role="manager").one().check_password("only-for-testing"))
             finally:
                 db.session.remove()
                 with db.engine.begin() as con:

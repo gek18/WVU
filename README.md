@@ -18,10 +18,16 @@ YurtTakip, öğrenci yurtlarında oda atamalarını ve bakım taleplerini yönet
 | Rol | Yapabildiği işlemler |
 | --- | --- |
 | Öğrenci | Hesap açar, kendisine atanan odayı görür ve fotoğraf ekleyerek talep oluşturabilir. Yalnızca kendi taleplerini izler. Henüz atanmamış açık talebini düzenleyebilir veya silebilir. |
-| Yönetici | Odaları, yerleşimleri ve teknisyen hesaplarını yönetir. Oda geçmişini inceler, uzmanlığa göre teknisyen atar ve iş yükü raporlarını görüntüler. |
+| Yönetici | Odaları, yerleşimleri, öğrenci ve teknisyen hesaplarını yönetir. Oda geçmişini inceler, uzmanlığa göre teknisyen atar ve iş yükü raporlarını görüntüler. |
 | Teknisyen | Kendisine atanan talepleri ve fotoğrafları görür, onarımı başlatır, işlem notu ekler ve talebi kapatır. |
 
 [Öğrenci kaydı](https://yurttakip-structacode.onrender.com/register) herkese açıktır. Yönetici ve teknisyen hesaplarını yönetici oluşturur. [Giriş ekranında](https://yurttakip-structacode.onrender.com/login) hesabın rolüne uygun seçenek kullanılır.
+
+### Öğrenci yönetimi
+
+Yönetici **Öğrenciler** ekranında ad veya e-posta ile arama yapar. **Düzenle** bölümünden iletişim bilgilerini güncelleyebilir, oda atayabilir veya öğrenciyi taşıyabilir. Yeni odada yer yoksa mevcut atama korunur. Taşınma sırasında önceki arızalar eski odada kalır.
+
+**Devre dışı bırak** öğrencinin oturumlarını ve etkin oda atamasını sonlandırır. Öğrenci bekleme listesinden çıkar, geçmiş kayıtları korunur. **Etkinleştir** işleminden sonra öğrenci yeniden giriş yapabilir ve oda bekleme listesine döner. Yalnızca geçmiş kaydı olmayan hesaplar açık onayla silinebilir.
 
 ## Bakım talebi nasıl işlenir?
 

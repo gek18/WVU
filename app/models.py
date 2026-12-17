@@ -28,9 +28,15 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="student", index=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    session_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     skills = db.relationship("MaintenanceSkill", secondary=technician_skills, back_populates="technicians")
     ratings_received = db.relationship("IssueRating", back_populates="technician", foreign_keys="IssueRating.technician_id")
+
+    def get_id(self):
+        # Keep existing sessions valid until this account is disabled.
+        return f"{self.id}:{self.session_version}" if self.session_version else str(self.id)
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -46,7 +52,10 @@ class User(UserMixin, db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     try:
-        return db.session.get(User, int(user_id))
+        user = db.session.get(User, int(str(user_id).split(":", 1)[0]))
+        if user and user.is_active and user.get_id() == str(user_id):
+            return user
+        return None
     except (TypeError, ValueError):
         return None
 

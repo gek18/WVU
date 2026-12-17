@@ -67,7 +67,7 @@ def role_login(role):
         password = request.form.get("password", "")
         user = db.session.scalar(db.select(User).where(func.lower(User.email) == email))
         password_valid = user is not None and user.check_password(password)
-        if not password_valid or user.role != role:
+        if not password_valid or not user.is_active or user.role != role:
             flash("E-posta adresi veya şifre yanlış.", "danger")
             return render_template("auth/login.html", role=role, role_label=role_labels[role]), 401
         login_user(user, remember=request.form.get("remember") == "on")

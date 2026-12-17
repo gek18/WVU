@@ -85,6 +85,79 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.commit()
         return issue
 
+    def test_student_directory_edit_and_delete(self):
+        self.login(self.manager.email)
+        sid = self.student.id
+        path = f"/students/{sid}"
+        page = self.client.get("/students?q=STUDENT@").text
+        self.assertIn(self.student.email, page)
+        self.assertNotIn(self.other_student.email, page)
+        self.client.post(path + "/edit", data=dict(name="Ada Kaya", email="OTHER@example.test"))
+        self.assertEqual(self.student.name, "Student")
+        self.client.post(path + "/edit", data=dict(name="Ada Kaya", email="ADA@example.test"))
+        self.assertIn("ada@example.test", self.client.get("/students?q=Kaya").text)
+        self.client.post(path + "/delete")
+        self.assertIsNotNone(db.session.get(User, sid))
+        self.client.post(path + "/delete", data={"confirm": "yes"})
+        self.assertIsNone(db.session.get(User, sid))
+
+    def test_transfer_preserves_history_and_rejects_full_room(self):
+        self.assign_room()
+        target = Room(building="B", number="203", capacity=1)
+        db.session.add(target)
+        issue = self.make_issue()
+        db.session.commit()
+        self.login(self.manager.email)
+        path = f"/students/{self.student.id}"
+        self.client.post(path + "/move", data=dict(room_id=target.id))
+        self.assertEqual(target.occupants_count, 1)
+        self.assertIsNotNone(self.room.assignments[0].end_date)
+        self.assertEqual(issue.room_id, self.room.id)
+        self.assign_room(self.other_student)
+        self.client.post(path + "/move", data=dict(room_id=self.room.id))
+        self.assertEqual(target.active_assignments[0].student_id, self.student.id)
+        self.client.post(path + "/delete", data={"confirm": "yes"})
+        self.assertIsNotNone(db.session.get(User, self.student.id))
+
+    def test_student_disable_and_reactivate(self):
+        from flask import g
+        self.assign_room()
+        self.assign_history_id = self.room.active_assignments[0].id
+        path = f"/students/{self.student.id}"
+        old = self.app.test_client()
+        credentials = dict(email=self.student.email, password="password123", remember="on")
+        self.assertEqual(old.post("/login/student", data=credentials).status_code, 302)
+        g.pop("_login_user", None)
+        self.login(self.manager.email)
+        self.assertEqual(self.client.post(path + "/disable").status_code, 302)
+        self.assertFalse(self.student.is_active)
+        self.assertEqual(self.room.occupants_count, 0)
+        self.client.post("/dashboard/assign", data=dict(student_id=self.student.id, room_id=self.room.id))
+        self.assertEqual(self.room.occupants_count, 0)
+        self.assertNotIn("<bdi>Student</bdi>", self.client.get("/dashboard").text)
+        self.assertNotIn(">Student</option>", self.client.get("/rooms").text)
+        self.client.post(path + "/delete", data={"confirm": "yes"})
+        self.assertIsNotNone(db.session.get(RoomAssignment, self.assign_history_id).end_date)
+        g.pop("_login_user", None)
+        self.assertEqual(old.get("/dashboard").status_code, 302)
+        self.assertEqual(old.post("/login/student", data=credentials).status_code, 401)
+        g.pop("_login_user", None)
+        self.client.post(path + "/enable")
+        self.assertIn("<bdi>Student</bdi>", self.client.get("/dashboard").text)
+        g.pop("_login_user", None)
+        self.assertEqual(old.get("/dashboard").status_code, 302)
+        self.assertEqual(old.post("/login/student", data=credentials).status_code, 302)
+
+    def test_students_manager_only(self):
+        for user in (self.student, self.technician):
+            self.login(user.email)
+            self.assertEqual(self.client.get("/students").status_code, 403)
+            for action in ("delete", "move", "edit", "disable", "enable"):
+                self.assertEqual(self.client.post(f"/students/{self.other_student.id}/{action}").status_code, 403)
+            self.client.post("/logout")
+        self.login(self.manager.email)
+        self.assertEqual(self.client.post(f"/students/{self.technician.id}/disable").status_code, 404)
+
     def test_photo_limit_and_inline_error(self):
         self.assign_room()
         self.login(self.student.email)

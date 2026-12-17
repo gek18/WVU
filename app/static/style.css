@@ -600,6 +600,28 @@ tr:hover .row-arrow { background: #267664; color: #fff; }
 }
 
 .photo-error { color: #ac2929; font-weight: 600; }
+.student-directory [type="search"] { flex: 1 1 230px; min-width: 0; }
+.student-entry { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.student-entry summary, .student-entry form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 16px;
+}
+.student-entry summary > :first-child, .student-entry form > label, .student-entry form > span {
+  flex: 1 1 210px;
+  min-width: 0;
+  margin: 0;
+}
+.student-entry form { align-items: end; border-top: 1px solid var(--line); }
+.student-entry form .btn { min-height: 44px; }
+.student-entry summary > .text-link::after { content: " ▾"; }
+.student-entry[open] summary > .text-link::after { content: " ▴"; }
+@media (max-width: 600px) {
+  .student-entry summary > :first-child, .student-entry form > label, .student-entry form > span,
+  .student-entry form .btn { flex-basis: 100%; }
+}
 [data-theme="night"] .photo-error { color: #ffaaa5; }
 #photo[aria-invalid="true"] { border-color: #d14e4e; }
 #remove-photo { justify-self: start; }

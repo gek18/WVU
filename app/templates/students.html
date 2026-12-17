@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('Öğrenciler') }} | YurtTakip{% endblock %}
+{% macro hidden_fields() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="q" value="{{ q }}">
+{% endmacro %}
+{% block content %}
+<header class="page-heading">
+  <h1>{{ t('Öğrenciler') }} ({{ rows|length }})</h1>
+  <a class="text-link" href="{{ url_for('main.rooms') }}">{{ t('Odalar ve Ekip') }}</a>
+</header>
+<section class="panel student-directory">
+  <form role="search" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <input class="form-control" type="search" name="q" value="{{ q }}" maxlength="255"
+           aria-label="{{ t('Ad veya e-posta') }}" placeholder="{{ t('Ad veya e-posta') }}">
+    <button class="btn btn-primary">{{ t('Ara') }}</button>
+    {% if q %}<a class="text-link" href="{{ url_for('main.students') }}">{{ t('Tüm öğrenciler') }}</a>{% endif %}
+  </form>
+  {% for student, room, linked in rows %}
+  <details class="student-entry">
+    <summary>
+      <span><strong><bdi>{{ student.name }}</bdi></strong><small class="d-block muted" dir="ltr">{{ student.email }}</small></span>
+      <span class="count-chip">{{ t('Etkin' if student.is_active else 'Devre dışı') }}</span>
+      {% if room %}<bdi>{{ room.building }} · {{ room.number }}</bdi>
+      {% elif student.is_active %}<span>{{ t('Oda bekliyor') }}</span>{% endif %}
+      <span class="text-link">{{ t('Düzenle') }}</span>
+    </summary>
+    <form method="post" action="{{ url_for('main.manage_student', student_id=student.id, action='edit') }}">
+      {{ hidden_fields() }}
+      <label class="form-label">{{ t('Ad soyad') }}
+        <input class="form-control" name="name" minlength="2" maxlength="100" required value="{{ student.name }}">
+      </label>
+      <label class="form-label">{{ t('E-posta') }}
+        <input class="form-control" name="email" type="email" maxlength="255" dir="ltr" required value="{{ student.email }}">
+      </label>
+      <button class="btn btn-primary">{{ t('Kaydet') }}</button>
+    </form>
+    {% if student.is_active %}
+      {% set choices = available|rejectattr('id', 'equalto', room.id if room else none)|list %}
+      {% if choices %}
+      <form method="post" action="{{ url_for('main.assign_room', student_id=student.id) }}">
+        {{ hidden_fields() }}
+        <label class="form-label">{{ t('Oda seçin') }}
+          <select class="form-select" name="room_id" required>
+            <option value="">{{ t('Oda seçin') }}</option>
+            {% for option in choices %}<option value="{{ option.id }}">{{ option.building }} · {{ option.number }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-primary">{{ t('Oda değiştir' if room else 'Oda ata') }}</button>
+      </form>
+      {% else %}<p class="muted">{{ t('Boş oda yok') }}</p>{% endif %}
+    {% endif %}
+    <form method="post" action="{{ url_for('main.manage_student', student_id=student.id, action='disable' if student.is_active else 'enable') }}">
+      {{ hidden_fields() }}
+      <span class="muted">{{ t('Oturumlar ve varsa oda ataması sona erer. Geçmiş korunur.' if student.is_active else 'Etkinleştirdikten sonra yeniden oda atayın.') }}</span>
+      <button class="btn btn-light-outline-dark">{{ t('Devre dışı bırak' if student.is_active else 'Etkinleştir') }}</button>
+    </form>
+    {% if not linked %}
+    <form method="post" action="{{ url_for('main.manage_student', student_id=student.id, action='delete') }}">
+      {{ hidden_fields() }}
+      <label><input type="checkbox" name="confirm" value="yes" required> {{ t('Bu hesabın kalıcı olarak silinmesini onaylıyorum.') }}</label>
+      <button class="btn btn-outline-danger">{{ t('Sil') }}</button>
+    </form>
+    {% endif %}
+  </details>
+  {% else %}<p class="muted">{{ t('Öğrenci bulunamadı.') }}</p>{% endfor %}
+</section>
+{% endblock %}
