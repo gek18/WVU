@@ -598,3 +598,26 @@ tr:hover .row-arrow { background: #267664; color: #fff; }
   .room-edit label { min-width: 0; width: 100%; }
   .page-heading, .topbar-context { overflow-wrap: anywhere; }
 }
+
+.panel.waiting-students { border-inline-start: 4px solid var(--green); }
+.waiting-students ul { max-height: 22rem; overflow-y: auto; padding: 4px; margin-top: 12px; }
+.waiting-students li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.waiting-students li > div { min-width: 0; overflow-wrap: anywhere; }
+.waiting-students form { width: min(100%, 23rem); min-width: 0; }
+.waiting-students select { flex: 1; min-width: 0; }
+.waiting-students button { flex: none; white-space: nowrap; }
+@media (max-width: 600px) {
+  .waiting-students form { width: 100%; }
+}
+@media (max-width: 380px) {
+  .waiting-students form { flex-direction: column; }
+  .waiting-students select { flex: auto; }
+}

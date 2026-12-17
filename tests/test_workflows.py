@@ -84,6 +84,43 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.commit()
         return issue
 
+    def test_waiting_students_dashboard(self):
+        self.assign_room()
+        self.room.capacity = 3
+        db.session.commit()
+        self.client.post("/register", data=dict(name="Yeni Öğrenci", email="new@example.test",
+                                                password=uuid.uuid4().hex))
+        self.assertNotIn("waiting-students", self.client.get("/dashboard").text)
+        self.client.post("/logout")
+        self.login(self.manager.email)
+        page = self.client.get("/dashboard").text
+        self.assertIn("Oda bekleyen öğrenciler (2)", page)
+        student = db.session.scalar(db.select(User).filter_by(email="new@example.test"))
+        self.assertIn(student.created_at.strftime("%d.%m.%Y"), page)
+        self.assertLess(page.index(student.name), page.index(self.other_student.name))
+        for lang, title in [("en", "Students waiting for a room (2)"), ("ar", "طلاب بانتظار غرفة (2)")]:
+            self.client.get("/language/" + lang)
+            self.assertIn(title, self.client.get("/dashboard").text)
+        for user in (student, self.other_student):
+            result = self.client.post("/dashboard/assign", data=dict(student_id=user.id, room_id=self.room.id),
+                                      follow_redirects=True)
+            self.assertEqual(result.request.path, "/dashboard")
+            self.assertNotIn(user.name, result.text)
+        self.assertNotIn("waiting-students", result.text)
+        self.assertEqual(self.room.occupants_count, 3)
+
+    def test_waiting_students_capacity_and_access(self):
+        self.assign_room()
+        self.login(self.technician.email)
+        self.assertNotIn("waiting-students", self.client.get("/dashboard").text)
+        data = dict(student_id=self.other_student.id, room_id=self.room.id)
+        self.assertEqual(self.client.post("/dashboard/assign", data=data).status_code, 403)
+        self.client.post("/logout")
+        self.login(self.manager.email)
+        self.assertIn("Boş oda yok", self.client.get("/dashboard").text)
+        self.client.post("/dashboard/assign", data=data)
+        self.assertEqual(self.room.occupants_count, 1)
+
     def test_technician_management(self):
         self.login(self.manager.email)
         uid = self.technician.id

@@ -58,7 +58,23 @@ def dashboard():
     room_count = db.session.scalar(db.select(func.count(Room.id)).where(Room.is_active.is_(True))) or 0
     technician_count = db.session.scalar(db.select(func.count(User.id)).where(User.role == "technician")) or 0
     issues = db.session.scalars(db.select(Issue).order_by(Issue.created_at.desc()).limit(8)).all()
-    return render_template("dashboard.html", open_count=open_count, room_count=room_count, technician_count=technician_count, issues=issues)
+    active = db.select(RoomAssignment.student_id).where(RoomAssignment.end_date.is_(None))
+    waiting = db.session.scalars(
+        db.select(User).where(User.role == "student", User.id.not_in(active))
+        .order_by(User.created_at.desc(), User.id.desc())
+    ).all()
+    available = []
+    if waiting:
+        occupied = db.select(func.count(RoomAssignment.id)).where(
+            RoomAssignment.room_id == Room.id, RoomAssignment.end_date.is_(None)
+        ).scalar_subquery()
+        available = db.session.scalars(
+            db.select(Room).where(Room.is_active.is_(True), occupied < Room.capacity)
+            .order_by(Room.building, Room.number)
+        ).all()
+    return render_template("dashboard.html", open_count=open_count, room_count=room_count,
+                           technician_count=technician_count, issues=issues,
+                           waiting=waiting, available=available)
 
 
 @main_bp.get("/rooms")
@@ -96,8 +112,14 @@ def create_room():
 
 
 @main_bp.post("/rooms/<int:room_id>/assign")
+@main_bp.post("/dashboard/assign")
 @roles_required("manager")
-def assign_room(room_id):
+def assign_room(room_id=None):
+    destination = "main.rooms" if room_id is not None else "main.dashboard"
+    if room_id is None:
+        room_id = request.form.get("room_id", type=int)
+        if room_id is None:
+            abort(400)
     room = db.session.scalar(db.select(Room).where(Room.id == room_id).with_for_update())
     if room is None:
         abort(404)
@@ -105,12 +127,12 @@ def assign_room(room_id):
         student = db.get_or_404(User, int(request.form.get("student_id", "")))
     except ValueError:
         flash("Geçerli bir öğrenci seçin.", "danger")
-        return redirect(url_for("main.rooms"))
+        return redirect(url_for(destination))
     has_active = db.session.scalar(db.select(RoomAssignment.id).where(RoomAssignment.student_id == student.id, RoomAssignment.end_date.is_(None)))
     occupied = db.session.scalar(db.select(func.count(RoomAssignment.id)).where(RoomAssignment.room_id == room.id, RoomAssignment.end_date.is_(None))) or 0
     if student.role != "student" or has_active or occupied >= room.capacity or not room.is_active:
         flash("Atama yapılamadı. Öğrenci rolünü, oda kapasitesini ve mevcut atamayı kontrol edin.", "danger")
-        return redirect(url_for("main.rooms"))
+        return redirect(url_for(destination))
     db.session.add(RoomAssignment(student_id=student.id, room_id=room.id, assigned_by_id=current_user.id, start_date=date.today()))
     try:
         db.session.commit()
@@ -118,7 +140,7 @@ def assign_room(room_id):
     except Exception:
         db.session.rollback()
         flash("Atama sırasında çakışma oluştu. Sayfayı yenileyip tekrar deneyin.", "danger")
-    return redirect(url_for("main.rooms"))
+    return redirect(url_for(destination))
 
 
 @main_bp.post("/rooms/<int:room_id>/edit")

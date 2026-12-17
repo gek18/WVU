@@ -11,6 +11,11 @@ LANGUAGE_NAMES = {"tr": "Türkçe", "en": "English", "ar": "العربية"}
 # messages in templates and backend responses use the same small catalog.
 _CATALOG = {
     "en": {
+        "Oda bekleyen öğrenciler": "Students waiting for a room",
+        "Kayıt tarihi": "Registration date",
+        "Oda seçin": "Select a room",
+        "Oda ata": "Assign room",
+        "Boş oda yok": "No rooms available",
         "Yurt ve Bakım Yönetimi": "Dormitory & Maintenance",
         "YurtTakip | Talebiniz doğru ekibe ulaşsın": "YurtTakip | Get help to the right team",
         "Yurt ve Bakım Yönetimi": "Dormitory & Maintenance",
@@ -105,6 +110,11 @@ _CATALOG = {
         "Talep durumu": "Request status", "Yurt ve bakım taleplerinizin bugünkü özeti.": "A quick look at your dorm and maintenance requests.",
     },
     "ar": {
+        "Oda bekleyen öğrenciler": "طلاب بانتظار غرفة",
+        "Kayıt tarihi": "تاريخ التسجيل",
+        "Oda seçin": "اختر غرفة",
+        "Oda ata": "تعيين غرفة",
+        "Boş oda yok": "لا توجد غرف متاحة",
         "Yurt ve Bakım Yönetimi": "إدارة السكن والصيانة",
         "YurtTakip | Talebiniz doğru ekibe ulaşsın": "YurtTakip | ليصل طلبك إلى الفريق المناسب",
         "Öğrenci yurdu oda ve bakım talebi yönetim sistemi": "نظام إدارة غرف السكن وطلبات الصيانة للطلاب",
