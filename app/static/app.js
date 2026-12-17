@@ -2,6 +2,31 @@
   const shell = document.querySelector('[data-app-shell]');
   if (!shell) return;
 
+  const photo = document.querySelector('#photo[data-max-bytes]');
+  if (photo) {
+    const error = document.getElementById('photo-error');
+    const remove = document.getElementById('remove-photo');
+    const submit = photo.form.querySelector('button[type="submit"]');
+    const validatePhoto = () => {
+      const file = photo.files[0];
+      const invalid = Boolean(file && file.size > Number(photo.dataset.maxBytes));
+      error.hidden = !invalid;
+      remove.hidden = !file;
+      photo.setCustomValidity(invalid ? error.textContent.trim() : '');
+      photo.setAttribute('aria-invalid', String(invalid));
+      submit.disabled = invalid;
+    };
+    photo.addEventListener('change', validatePhoto);
+    remove.addEventListener('click', () => {
+      photo.value = '';
+      validatePhoto();
+      photo.focus();
+    });
+    window.addEventListener('pageshow', () => {
+      if (photo.files.length || submit.disabled) validatePhoto();
+    });
+  }
+
   const themeButton = document.querySelector('[data-theme-toggle]');
   const themeKey = 'yurttakip-theme';
   let savedTheme = 'soft';

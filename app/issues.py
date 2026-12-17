@@ -60,6 +60,9 @@ def create_issue():
             return render_template("issues/new.html"), 400
         filename = None
         if photo and photo.filename:
+            if photo.stream.seek(0, 2) > current_app.config["MAX_PHOTO_BYTES"]:
+                return render_template("issues/new.html", photo_error=True, fields=request.form), 413
+            photo.stream.seek(0)
             extension = photo.filename.rsplit(".", 1)[-1].lower() if "." in photo.filename else ""
             if extension not in ALLOWED_EXTENSIONS:
                 flash("Görsel JPG, PNG veya WEBP biçiminde olmalıdır.", "danger")

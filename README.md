@@ -85,7 +85,7 @@ erDiagram
 - Werkzeug parolaların özetini üretir. Flask-Login oturumu yönetir. Canlı ortamda oturum çerezi `Secure`, `HttpOnly` ve `SameSite=Lax` ayarlarını kullanır.
 - Sunucu her talep ve fotoğraf isteğinde rolü ve kullanıcının kayıtla ilişkisini denetler. Arayüzde bir bağlantının gizlenmesi tek başına erişim izni sağlamaz.
 - SQLAlchemy sorgu değerlerini parametre olarak bağlar. Jinja, HTML şablonlarında kullanıcı metinlerini otomatik olarak kaçış dizilerine dönüştürür. Flask-WTF, veri değiştiren isteklerde CSRF belirtecini doğrular.
-- Fotoğraf uzantısı ve dosya imzası kontrol edilir. Formun tamamı için istek sınırı 5 MB’tır. Canlı ortamda fotoğraflar Supabase Storage içindeki özel `issue-photos` alanında, yerel kurulumda `instance/uploads/` dizininde saklanır.
+- Fotoğraf boyutu tarayıcıda ve sunucuda en fazla 5 MB ile sınırlıdır. Sunucu form alanları için ayrıca 64 KiB ayırır, dosya uzantısını ve imzasını denetler. Canlı ortamda fotoğraflar Supabase Storage içindeki özel `issue-photos` alanında, yerel kurulumda `instance/uploads/` dizininde saklanır.
 
 ## Yerel kurulum
 

@@ -11,6 +11,10 @@ LANGUAGE_NAMES = {"tr": "Türkçe", "en": "English", "ar": "العربية"}
 # messages in templates and backend responses use the same small catalog.
 _CATALOG = {
     "en": {
+        "Teknisyen bekleyen arızalar": "Requests awaiting a technician",
+        "Yeni görevlerim": "My new assignments",
+        "Fotoğrafı kaldır": "Remove photo",
+        "Fotoğraf 5 MB sınırını aşıyor. Daha küçük bir fotoğraf seçin veya fotoğrafsız devam edin.": "This photo exceeds 5 MB. Choose a smaller photo or continue without one.",
         "Oda bekleyen öğrenciler": "Students waiting for a room",
         "Kayıt tarihi": "Registration date",
         "Oda seçin": "Select a room",
@@ -110,6 +114,10 @@ _CATALOG = {
         "Talep durumu": "Request status", "Yurt ve bakım taleplerinizin bugünkü özeti.": "A quick look at your dorm and maintenance requests.",
     },
     "ar": {
+        "Teknisyen bekleyen arızalar": "بلاغات بانتظار تعيين فني",
+        "Yeni görevlerim": "مهامي الجديدة",
+        "Fotoğrafı kaldır": "إزالة الصورة",
+        "Fotoğraf 5 MB sınırını aşıyor. Daha küçük bir fotoğraf seçin veya fotoğrafsız devam edin.": "حجم الصورة يتجاوز 5 ميغابايت. اختر صورة أصغر أو تابع دون صورة.",
         "Oda bekleyen öğrenciler": "طلاب بانتظار غرفة",
         "Kayıt tarihi": "تاريخ التسجيل",
         "Oda seçin": "اختر غرفة",

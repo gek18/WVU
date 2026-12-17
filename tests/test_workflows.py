@@ -1,4 +1,5 @@
 import io
+import re
 from unittest.mock import patch
 import tempfile
 import uuid
@@ -83,6 +84,63 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.add(IssueStatusHistory(issue_id=issue.id, changed_by_id=self.student.id, to_status="open", note="Created"))
         db.session.commit()
         return issue
+
+    def test_photo_limit_and_inline_error(self):
+        self.assign_room()
+        self.login(self.student.email)
+        self.app.config["WTF_CSRF_ENABLED"] = True
+        form = self.client.get("/issues/new").text
+        token = re.search(r'name="csrf_token" value="([^"]+)"', form)[1]
+        limit = 5 * 1024 * 1024
+
+        def upload(size):
+            photo = b"\x89PNG\r\n\x1a\n".ljust(size, b"0")
+            response = self.client.post("/issues/new", data={
+                "csrf_token": token,
+                "title": "Broken lamp", "description": "The light is off.",
+                "photo": (io.BytesIO(photo), "lamp.png"),
+            })
+            self.addCleanup(response.request.input_stream.close)
+            return response
+
+        for size in (limit + 1, limit * 2):
+            response = upload(size)
+            self.assertEqual(response.status_code, 413)
+            self.assertIn('id="photo-error"', response.text)
+            self.assertIn('id="photo"', response.text)
+            if size == limit + 1:
+                self.assertIn("Broken lamp", response.text)
+                self.assertIn("The light is off.", response.text)
+        self.assertIsNone(db.session.scalar(db.select(Issue)))
+        self.assertEqual(upload(limit).status_code, 302)
+
+    def test_issue_alerts_follow_assignment_and_work_start(self):
+        issue = self.make_issue()
+        for _ in range(9):
+            self.make_issue(status="closed", technician_id=self.technician.id)
+        db.session.commit()
+        self.login(self.manager.email)
+        path = f"/issues/{issue.id}"
+        page = self.client.get("/dashboard").text
+        self.assertIn("Teknisyen bekleyen arızalar (1)", page)
+        self.assertIn(path + "#assignment", page)
+        self.client.post(path + "/assign", data={"technician_id": self.technician.id})
+        self.assertNotIn('id="issue-alerts"', self.client.get("/dashboard").text)
+        self.client.post("/logout")
+        self.login(self.student.email)
+        self.assertNotIn('id="issue-alerts"', self.client.get("/dashboard").text)
+        self.client.post("/logout")
+        other = self.make_user("second@example.test", "technician")
+        self.make_issue(status="assigned", technician_id=other.id, title="Other job")
+        db.session.commit()
+        self.login(self.technician.email)
+        page = self.client.get("/dashboard").text
+        self.assertIn("Yeni görevlerim (1)", page)
+        self.assertNotIn("Other job", page)
+        self.client.post(path + "/status", data={"status": "in_progress"})
+        page = self.client.get("/dashboard").text
+        self.assertNotIn('id="issue-alerts"', page)
+        self.assertIn(issue.title, page)
 
     def test_waiting_students_dashboard(self):
         self.assign_room()

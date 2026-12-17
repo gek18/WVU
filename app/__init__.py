@@ -39,6 +39,7 @@ def create_app(test_config=None):
         SQLALCHEMY_DATABASE_URI=url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        MAX_PHOTO_BYTES=5 * 1024 * 1024,
         UPLOAD_FOLDER=str(Path(app.instance_path) / "uploads"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -60,6 +61,13 @@ def create_app(test_config=None):
 
     migrate.init_app(app, db)
     login_manager.init_app(app)
+
+    @app.before_request
+    def allow_photo_form_overhead():
+        # Reserve space for multipart headers, text fields and CSRF before parsing.
+        if request.endpoint == "issues.create_issue" and request.method == "POST":
+            request.max_content_length = app.config["MAX_PHOTO_BYTES"] + 64 * 1024
+
     csrf.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message = None
@@ -98,6 +106,11 @@ def create_app(test_config=None):
 
     @app.errorhandler(413)
     def too_large(error):
+        if request.endpoint == "issues.create_issue":
+            from flask_login import current_user
+            if current_user.is_authenticated and current_user.role == "student":
+                # The body may not be readable when the request itself exceeds the cap.
+                return render_template("issues/new.html", photo_error=True, fields={}), 413
         return render_template("errors/413.html"), 413
 
     @app.errorhandler(CSRFError)

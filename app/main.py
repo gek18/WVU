@@ -53,11 +53,17 @@ def dashboard():
     if current_user.role == "technician":
         issues = db.session.scalars(db.select(Issue).where(Issue.technician_id == current_user.id, Issue.status != "closed").order_by(Issue.created_at.asc())).all()
         closed_count = db.session.scalar(db.select(func.count(Issue.id)).where(Issue.technician_id == current_user.id, Issue.status == "closed")) or 0
-        return render_template("dashboard.html", issues=issues, closed_count=closed_count)
+        alerts = [issue for issue in issues if issue.status == "assigned"]
+        return render_template("dashboard.html", issues=issues, closed_count=closed_count, alerts=alerts)
     open_count = db.session.scalar(db.select(func.count(Issue.id)).where(Issue.status != "closed")) or 0
     room_count = db.session.scalar(db.select(func.count(Room.id)).where(Room.is_active.is_(True))) or 0
     technician_count = db.session.scalar(db.select(func.count(User.id)).where(User.role == "technician")) or 0
     issues = db.session.scalars(db.select(Issue).order_by(Issue.created_at.desc()).limit(8)).all()
+    alerts = db.session.scalars(
+        db.select(Issue).options(joinedload(Issue.room), joinedload(Issue.student))
+        .where(Issue.status == "open", Issue.technician_id.is_(None))
+        .order_by(Issue.created_at.desc(), Issue.id.desc())
+    ).all()
     active = db.select(RoomAssignment.student_id).where(RoomAssignment.end_date.is_(None))
     waiting = db.session.scalars(
         db.select(User).where(User.role == "student", User.id.not_in(active))
@@ -74,7 +80,7 @@ def dashboard():
         ).all()
     return render_template("dashboard.html", open_count=open_count, room_count=room_count,
                            technician_count=technician_count, issues=issues,
-                           waiting=waiting, available=available)
+                           waiting=waiting, available=available, alerts=alerts)
 
 
 @main_bp.get("/rooms")
