@@ -56,6 +56,10 @@ Ekran görüntülerinde örnek veriler kullanılmıştır. Arayüz Türkçe, İn
 
 ## Veritabanı
 
+[Örnek PostgreSQL verileri](docs/yurttakip_demo.sql) sekiz tabloyu, aralarındaki ilişkileri ve 17 Aralık 2026 tarihli 33 kaydı içerir. Dosyayı incelemek için boş bir yerel veritabanında `psql -v ON_ERROR_STOP=1 -d postgres_demo -f docs/yurttakip_demo.sql` komutunu çalıştırın. Önce `postgres_demo` veritabanını oluşturun veya komutta kendi test veritabanınızın adını kullanın.
+
+Betik ayrı bir `yurttakip_demo` şeması oluşturur. Bu şema zaten varsa işlem durur. Kullanıcıların parola özetleri ve fotoğraf dosyaları örneğe dahil değildir. E-posta adresleri örnek alan adları kullanır. Bu kopyadaki hesaplarla oturum açılamaz.
+
 Sekiz tablo kullanıcıları, oda yerleşimlerini ve bakım kayıtlarını birbirine bağlar. Diyagramdaki ilişki adları, iki tabloyu bağlayan yabancı anahtarları gösterir.
 
 ```mermaid
