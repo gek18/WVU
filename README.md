@@ -29,6 +29,12 @@ Yönetici **Öğrenciler** ekranında ad veya e-posta ile arama yapar. **Düzenl
 
 **Devre dışı bırak** öğrencinin oturumlarını ve etkin oda atamasını sonlandırır. Öğrenci bekleme listesinden çıkar, geçmiş kayıtları korunur. **Etkinleştir** işleminden sonra öğrenci yeniden giriş yapabilir ve oda bekleme listesine döner. Yalnızca geçmiş kaydı olmayan hesaplar açık onayla silinebilir.
 
+### Şifre yönetimi
+
+Her kullanıcı **Şifremi Değiştir** ekranında mevcut şifresini doğrulayarak yeni bir şifre belirleyebilir. Diğer cihazlardaki oturumlar geçersiz olur.
+
+Yönetici, **Öğrenciler** veya **Odalar ve Ekip** ekranında ilgili hesabın düzenleme bölümünden **Şifreyi Sıfırla** seçeneğini açar. Kendi yönetici şifresini doğrular ve belirlediği geçici şifreyi hesap sahibine özel olarak iletir. Kullanıcının eski oturumları kapanır. Kullanıcı yeni şifresini belirleyene kadar uygulama sayfalarına ve API verilerine erişemez. Yönetici hesapları bu yöntemle sıfırlanamaz.
+
 ## Bakım talebi nasıl işlenir?
 
 1. **Oda ataması.** Yönetici öğrenciyi boş yeri olan bir odaya yerleştirir. Öğrenci aynı anda yalnızca bir odada kalabilir.

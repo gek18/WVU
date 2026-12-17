@@ -32,6 +32,7 @@
     <nav class="rail-menu" aria-label="{{ t('Ana gezinme') }}">
       {% if current_user.is_authenticated %}
       <span class="rail-section-label">{{ t('Çalışma alanı') }}</span>
+      {% if not current_user.must_change_password %}
       <a class="rail-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" {% if request.endpoint == 'main.dashboard' %}aria-current="page"{% endif %} href="{{ url_for('main.dashboard') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>{{ t('Ana Sayfa') }}</span></a>
       <a class="rail-link {% if request.endpoint in ['issues.list_issues', 'issues.issue_detail', 'issues.create_issue', 'issues.edit_issue'] %}active{% endif %}" {% if request.endpoint in ['issues.list_issues', 'issues.issue_detail', 'issues.create_issue', 'issues.edit_issue'] %}aria-current="page"{% endif %} href="{{ url_for('issues.list_issues') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h13M7 9h13M7 14h13M7 19h13M3 4h.01M3 9h.01M3 14h.01M3 19h.01"/></svg><span>{{ t('Arızalar') }}</span></a>
       {% if current_user.role == 'manager' %}
@@ -43,6 +44,11 @@
       <a class="rail-link {% if request.endpoint == 'main.rooms' %}active{% endif %}" {% if request.endpoint == 'main.rooms' %}aria-current="page"{% endif %} href="{{ url_for('main.rooms') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5l8-3 8 3v15M2 20h20M8 8h2m4 0h2m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg><span>{{ t('Odalar ve Ekip') }}</span></a>
       <a class="rail-link {% if request.endpoint == 'main.reports' %}active{% endif %}" {% if request.endpoint == 'main.reports' %}aria-current="page"{% endif %} href="{{ url_for('main.reports') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11m8 9V4m8 16v-7M2 20h20"/></svg><span>{{ t('Raporlar') }}</span></a>
       {% endif %}
+      {% endif %}
+      <a class="rail-link {% if request.endpoint == 'auth.change_password' %}active{% endif %}" href="{{ url_for('auth.change_password') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+        <span>{{ t('Şifremi Değiştir') }}</span>
+      </a>
       {% else %}
       <span class="rail-section-label">{{ t('Giriş türleri') }}</span>
       <a class="rail-link" href="{{ url_for('auth.login') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>{{ t('Giriş Yap') }}</span></a>

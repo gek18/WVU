@@ -15,6 +15,7 @@
     <label class="w-100">{{ t('Uzmanlıklar (virgülle ayırın, en fazla 10)') }}<input class="form-control" name="skills" value="{{ technician.skills|map(attribute='name')|join(', ') }}"></label>
     <button class="btn btn-primary btn-sm">{{ t('Kaydet') }}</button>
   </form>
+  <a class="btn btn-light-outline-dark btn-sm my-2" href="{{ url_for('auth.reset_password', user_id=technician.id) }}">{{ t('Şifreyi Sıfırla') }}</a>
   <form method="post" action="{{ url_for('main.delete_technician', user_id=technician.id) }}" onsubmit="return confirm('{{ t('Teknisyen hesabı silinsin mi?') }}')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-outline-danger btn-sm">{{ t('Teknisyeni sil') }}</button>

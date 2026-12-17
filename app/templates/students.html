@@ -35,6 +35,7 @@
       </label>
       <button class="btn btn-primary">{{ t('Kaydet') }}</button>
     </form>
+    <a class="btn btn-light-outline-dark mb-3" href="{{ url_for('auth.reset_password', user_id=student.id) }}">{{ t('Şifreyi Sıfırla') }}</a>
     {% if student.is_active %}
       {% set choices = available|rejectattr('id', 'equalto', room.id if room else none)|list %}
       {% if choices %}

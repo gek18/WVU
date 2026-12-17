@@ -85,6 +85,99 @@ class ApplicationWorkflowTests(unittest.TestCase):
         db.session.commit()
         return issue
 
+    def test_password_reset_and_required_change(self):
+        from flask import g
+        self.assign_room()
+        issue = self.make_issue(technician_id=self.technician.id, status="assigned")
+        db.session.commit()
+        for user, directory in [(self.student, "/students"), (self.technician, "/rooms")]:
+            g.pop("_login_user", None)
+            old = self.app.test_client()
+            login = f"/login/{user.role}"
+            creds = dict(email=user.email, password="password123", remember="on")
+            self.assertEqual(old.post(login, data=creds).status_code, 302)
+            g.pop("_login_user", None)
+            self.login(self.manager.email)
+            path = f"/users/{user.id}/reset-password"
+            self.assertIn(path, self.client.get(directory).text)
+            temporary = uuid.uuid4().hex
+            data = dict(new_password=temporary, confirm_password=temporary)
+            self.assertEqual(self.client.post(path, data=data).status_code, 400)
+            self.assertTrue(user.check_password(creds["password"]))
+            result = self.client.post(path, data=dict(data, current_password=creds["password"]))
+            self.assertEqual(result.status_code, 302)
+            self.assertTrue(user.must_change_password)
+            self.assertNotIn(temporary, user.password_hash)
+            self.client.post("/logout")
+            g.pop("_login_user", None)
+            self.assertEqual(old.get("/api/issues").status_code, 401)
+            self.assertEqual(self.client.post(login, data=creds).status_code, 401)
+            creds["password"] = temporary
+            self.assertEqual(self.client.post(login, data=creds).location, "/change-password")
+            self.assertEqual(self.client.get("/dashboard").location, "/change-password")
+            self.assertEqual(self.client.post("/issues/new").location, "/change-password")
+            self.assertEqual(self.client.get("/api/issues").status_code, 403)
+            self.assertEqual(self.client.post("/api/issues").status_code, 403)
+            self.assertEqual(self.client.get("/change-password").status_code, 200)
+            new = uuid.uuid4().hex
+            data = dict(current_password=temporary, new_password=new, confirm_password=new)
+            self.assertEqual(self.client.post("/change-password", data=data).location, "/dashboard")
+            self.assertFalse(user.must_change_password)
+            self.assertEqual(self.client.get("/dashboard").status_code, 200)
+            self.client.post("/logout")
+            self.assertEqual(self.client.post(login, data=creds).status_code, 401)
+            self.assertEqual(self.client.post(login, data=dict(creds, password=new)).status_code, 302)
+            self.client.post("/logout")
+        self.assertEqual(self.room.occupants_count, 1)
+        self.assertEqual(issue.technician_id, self.technician.id)
+        self.assertEqual(issue.student_id, self.student.id)
+
+    def test_password_csrf_and_session_revocation(self):
+        from flask import g
+        self.login(self.manager.email)
+        self.app.config["WTF_CSRF_ENABLED"] = True
+        reset = f"/users/{self.student.id}/reset-password"
+        new = uuid.uuid4().hex
+        data = dict(current_password="password123", new_password=new, confirm_password=new)
+        for path in (reset, "/change-password"):
+            self.assertEqual(self.client.post(path, data=data).status_code, 400)
+        self.assertFalse(self.student.must_change_password)
+        self.assertEqual(self.manager.session_version, 0)
+        old = self.app.test_client()
+        old.set_cookie("session", self.client.get_cookie("session").value)
+        page = self.client.get("/change-password").text
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page)[1]
+        response = self.client.post("/change-password", data=dict(data, csrf_token=token))
+        self.assertEqual(response.status_code, 302)
+        g.pop("_login_user", None)
+        self.assertEqual(old.get("/api/issues").status_code, 401)
+        g.pop("_login_user", None)
+        self.assertEqual(self.client.get("/dashboard").status_code, 200)
+
+    def test_password_access_and_validation(self):
+        path = f"/users/{self.student.id}/reset-password"
+        self.assertEqual(self.client.get("/change-password").status_code, 302)
+        for user in (self.student, self.technician, self.manager):
+            self.login(user.email)
+            if user.role != "manager":
+                self.assertEqual(self.client.post(path).status_code, 403)
+            else:
+                self.assertEqual(self.client.get(f"/users/{user.id}/reset-password").status_code, 404)
+            old = "password123"
+            new = uuid.uuid4().hex
+            for current, value, confirm in [(old, "x", "x"), (old, old, old),
+                                            (old, new, old), ("wrong", new, new)]:
+                result = self.client.post("/change-password", data=dict(
+                    current_password=current, new_password=value, confirm_password=confirm))
+                self.assertEqual(result.status_code, 400)
+                self.assertNotIn(new, result.text)
+                self.assertTrue(user.check_password(old))
+            self.assertEqual(self.client.post("/change-password", data=dict(
+                current_password=old, new_password=new, confirm_password=new)).status_code, 302)
+            self.assertTrue(user.check_password(new))
+            self.assertEqual(self.client.get("/dashboard").status_code, 200)
+            self.client.post("/logout")
+
     def test_student_directory_edit_and_delete(self):
         self.login(self.manager.email)
         sid = self.student.id

@@ -55,6 +55,7 @@ class DeploymentTests(unittest.TestCase):
                 upgrade()
                 existing = User.query.one()
                 self.assertTrue(existing.is_active)
+                self.assertFalse(existing.must_change_password)
                 self.assertEqual(existing.session_version, 0)
                 self.assertEqual(existing.email, "ada@example.test")
                 self.assertEqual(existing.password_hash, "!")

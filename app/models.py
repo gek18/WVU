@@ -30,12 +30,13 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), nullable=False, default="student", index=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     session_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    must_change_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     skills = db.relationship("MaintenanceSkill", secondary=technician_skills, back_populates="technicians")
     ratings_received = db.relationship("IssueRating", back_populates="technician", foreign_keys="IssueRating.technician_id")
 
     def get_id(self):
-        # Keep existing sessions valid until this account is disabled.
+        # Disabling an account or changing its password revokes older sessions.
         return f"{self.id}:{self.session_version}" if self.session_version else str(self.id)
 
     def set_password(self, password):

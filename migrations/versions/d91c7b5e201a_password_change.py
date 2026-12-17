@@ -1,0 +1,17 @@
+"""Require a new password only after an administrative reset."""
+from alembic import op
+import sqlalchemy as sa
+
+revision = "d91c7b5e201a"
+down_revision = "b712cab056a1"
+branch_labels = None
+depends_on = None
+
+
+def upgrade():
+    op.add_column("users", sa.Column("must_change_password", sa.Boolean(),
+                                     nullable=False, server_default=sa.false()))
+
+
+def downgrade():
+    op.drop_column("users", "must_change_password")
